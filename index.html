@@ -147,7 +147,6 @@ section>*{filter:none}
 @media(max-height:560px) and (orientation:landscape){#wv{overflow-y:auto;justify-content:flex-start;padding-top:64px}.wt{font-size:28px}.wh p,.wint{display:none}.wtabs{margin-top:10px}.wrow{flex:0 0 auto;padding-top:14px}.wrow .ph.clip,.wrow .ph.clip:nth-child(2){width:min(200px,46vh)}.wrow .ph.clip.wide,.wrow .ph.clip.wide:nth-child(2){width:min(60vw,130vh)}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.rv{opacity:1;transform:none}}
 </style>
-<script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4.4.1/dist/email.min.js"></script>
 </head>
 <body>
 <div id="pg"></div>
@@ -224,6 +223,7 @@ section>*{filter:none}
 <label><input type="checkbox" name="svc" value="Social media management"><span>Social media management</span></label>
 <label><input type="checkbox" name="svc" value="AI content"><span>AI content</span></label>
 </div></div>
+<input type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px">
 <button class="btn" type="submit" style="justify-self:start">Book a call</button>
 </form>
 <div class="ok" id="done" hidden><h3>Thank you, your details are in.</h3><p class="sub" id="okmsg" style="margin:0;color:#6e6e73;font-size:18px;max-width:none">I've received your details and will get in touch with you shortly. A confirmation email is on its way to you.</p></div>
@@ -403,20 +403,19 @@ wv.addEventListener('wheel',e=>{if(wv.scrollTop>0||Math.abs(e.deltaY)<Math.abs(e
 wv.addEventListener('touchstart',e=>{top0=wv.scrollTop<=0;ty=e.touches[0].clientY;tx=e.touches[0].clientX},{passive:true});
 wv.addEventListener('touchend',e=>{const t=e.changedTouches[0],dy=t.clientY-ty;if(top0&&dy>90&&Math.abs(dy)>Math.abs(t.clientX-tx)*1.5)closeWork()},{passive:true});
 
-/* Booking form: sends two emails through EmailJS (fill in the four values below) */
-const EJS={key:'YOUR_PUBLIC_KEY',service:'YOUR_SERVICE_ID',notify:'YOUR_NOTIFY_TEMPLATE_ID',reply:'YOUR_AUTOREPLY_TEMPLATE_ID'};
+/* Booking form: posts to the Google script in booking-emails/Code.gs, which emails Jaijeet and the visitor */
+const BOOKING_URL='https://script.google.com/macros/s/AKfycbyZ6DnSrS13EfZTjjKXfdPI2XeU3reNQZL3dnFEdK83wi49VqR_eot3m2rEhJK6huy9Pw/exec';
 $('#f').addEventListener('submit',async e=>{e.preventDefault();
  const f=e.target,d=new FormData(f),b=f.querySelector('button[type=submit]'),er=$('#err');er.hidden=true;
- const p={name:d.get('name'),email:d.get('email'),phone:d.get('phone')||'Not given',business:d.get('biz'),services:d.getAll('svc').join(', ')||'Not specified'};
- if(!window.emailjs||EJS.key.startsWith('YOUR_')){/* until EmailJS is connected: open the visitor's own email app with their details filled in */
-  location.href='mailto:jaijeetbhaskar1409@gmail.com?subject='+encodeURIComponent('Free call request from '+p.name)+'&body='+encodeURIComponent('Name: '+p.name+'\nEmail: '+p.email+'\nPhone: '+p.phone+'\nServices: '+p.services+'\n\n'+p.business);
-  er.textContent='Your email app should open with your details filled in. Press send there to finish. If nothing opens, email jaijeetbhaskar1409@gmail.com directly.';er.style.color='#1d1d1f';er.hidden=false;return}
+ const fail=()=>{b.disabled=false;b.textContent='Book a call';er.textContent='Your details could not be sent. Please try again, or email jaijeetbhaskar1409@gmail.com directly.';er.hidden=false;er.scrollIntoView({behavior:'smooth',block:'center'})};
+ if(!BOOKING_URL)return fail();
  b.disabled=true;b.textContent='Sending...';
- try{emailjs.init({publicKey:EJS.key});
-  await emailjs.send(EJS.service,EJS.notify,p);
-  try{await emailjs.send(EJS.service,EJS.reply,p)}catch(x){$('#okmsg').textContent="I've received your details and will get in touch with you shortly."}
+ try{
+  const r=await fetch(BOOKING_URL,{method:'POST',signal:AbortSignal.timeout(30000),body:new URLSearchParams({name:d.get('name'),email:d.get('email'),phone:d.get('phone'),business:d.get('biz'),services:d.getAll('svc').join(', '),website:d.get('website')})}).then(r=>r.json());
+  if(!r.ok)return fail();
+  if(r.confirmed===false)$('#okmsg').textContent="I've received your details and will get in touch with you shortly.";
   f.hidden=true;$('#done').hidden=false;$('#done').scrollIntoView({behavior:'smooth',block:'center'})}
- catch(x){b.disabled=false;b.textContent='Book a call';er.textContent='Something went wrong. Please try again or email jaijeetbhaskar1409@gmail.com directly.';er.hidden=false}
+ catch(x){fail()}
 });
 </script>
 </body>
